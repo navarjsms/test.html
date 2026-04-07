@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IT Test Mobile</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+
+<style>
+body{
+  margin:0;
+  font-family:'Inter',sans-serif;
+  background:radial-gradient(circle at top,#0f172a,#020617);
+  color:white;
+  overflow-x:hidden;
+}
+
+.container{
+  max-width:800px;
+  margin:auto;
+  padding:15px;
+}
+
+.card{
+  background:rgba(255,255,255,0.05);
+  padding:20px;
+  border-radius:18px;
+  backdrop-filter:blur(20px);
+  margin-bottom:15px;
+}
+
+.input{
+  width:100%;
+  padding:14px;
+  margin:10px 0;
+  border-radius:12px;
+  border:none;
+  background:rgba(255,255,255,0.08);
+  color:white;
+  font-size:16px;
+}
+
+.btn{
+  width:100%;
+  padding:15px;
+  border-radius:14px;
+  border:none;
+  font-size:16px;
+  font-weight:600;
+  cursor:pointer;
+  background:linear-gradient(135deg,#6366f1,#22c55e);
+  color:white;
+  margin-top:10px;
+  touch-action: manipulation;
+}
+
+.option{
+  padding:14px;
+  border-radius:12px;
+  margin:8px 0;
+  background:rgba(255,255,255,0.06);
+}
+
+.selected{background:#38bdf8;}
+.correct{background:#22c55e;}
+.wrong{background:#ef4444;}
+
+.hidden{display:none;}
+
+.big{font-size:30px;text-align:center;}
+.review div{margin-top:10px;padding:10px;background:rgba(255,255,255,0.05);border-radius:10px;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="card" id="startScreen">
+<h2>🚀 IT Test</h2>
+<input class="input" id="name" placeholder="Ваше имя">
+<input class="input" id="email" placeholder="Email">
+<button type="button" class="btn" id="startBtn">Продолжить</button>
+</div>
+
+<div class="card hidden" id="uploadScreen">
+<h3>📂 Выбери JSON файл</h3>
+<input type="file" id="fileInput" class="input" accept=".json">
+<button type="button" class="btn" id="loadBtn">Начать тест</button>
+</div>
+
+<div class="card hidden" id="testScreen">
+<h3 id="welcome"></h3>
+<div id="quiz"></div>
+<button type="button" class="btn" id="finishBtn">Завершить</button>
+</div>
+
+<div class="card hidden" id="resultScreen">
+<div class="big" id="score"></div>
+<p id="percent"></p>
+<p id="user"></p>
+<div id="review"></div>
+</div>
+
+</div>
+
+<script>
+let userName="", userEmail="", questions=[], answers={};
+
+document.getElementById("startBtn").addEventListener("click", goToUpload);
+document.getElementById("loadBtn").addEventListener("click", loadFile);
+document.getElementById("finishBtn").addEventListener("click", finish);
+
+function goToUpload(){
+  const name=document.getElementById("name").value.trim();
+  const email=document.getElementById("email").value.trim();
+
+  if(name.length<2){
+    alert("Введите имя!");
+    return;
+  }
+
+  if(!email.includes("@")){
+    alert("Введите email!");
+    return;
+  }
+
+  userName=name;
+  userEmail=email;
+
+  document.getElementById("startScreen").classList.add("hidden");
+  document.getElementById("uploadScreen").classList.remove("hidden");
+}
+
+function loadFile(){
+  const file=document.getElementById("fileInput").files[0];
+  if(!file){
+    alert("Выбери файл!");
+    return;
+  }
+
+  const reader=new FileReader();
+
+  reader.onload=function(e){
+    try{
+      const data=JSON.parse(e.target.result);
+
+      if(!Array.isArray(data) || data.length===0){
+        alert("Неверный JSON!");
+        return;
+      }
+
+      for(const q of data){
+        if(!q.question || !Array.isArray(q.options) || typeof q.correct!=="number"){
+          alert("Ошибка структуры JSON!");
+          return;
+        }
+      }
+
+      questions=data;
+      startTest();
+
+    }catch{
+      alert("Ошибка чтения файла!");
+    }
+  };
+
+  reader.readAsText(file);
+}
+
+function startTest(){
+  document.getElementById("uploadScreen").classList.add("hidden");
+  document.getElementById("testScreen").classList.remove("hidden");
+
+  document.getElementById("welcome").innerText="Удачи, "+userName;
+
+  const quiz=document.getElementById("quiz");
+  quiz.innerHTML="";
+
+  questions.forEach((q,i)=>{
+    let div=document.createElement("div");
+    let html=`<p>${i+1}. ${q.question}</p>`;
+
+    q.options.forEach((opt,j)=>{
+      html+=`<div class="option" data-q="${i}" data-a="${j}">${opt}</div>`;
+    });
+
+    div.innerHTML=html;
+    quiz.appendChild(div);
+  });
+
+  // 👇 важно для телефона (tap)
+  document.querySelectorAll(".option").forEach(el=>{
+    el.addEventListener("click", selectAnswer);
+  });
+}
+
+function selectAnswer(e){
+  const el=e.currentTarget;
+  const q=el.dataset.q;
+  const a=parseInt(el.dataset.a);
+
+  answers[q]=a;
+
+  const parent=el.parentElement.querySelectorAll(".option");
+  parent.forEach(o=>o.classList.remove("selected","correct","wrong"));
+
+  el.classList.add("selected");
+
+  const correct=questions[q].correct;
+
+  parent.forEach((o,i)=>{
+    if(i===correct) o.classList.add("correct");
+    if(i===a && i!==correct) o.classList.add("wrong");
+  });
+}
+
+function finish(){
+  let score=0;
+  let review="";
+
+  questions.forEach((q,i)=>{
+    const userA=answers[i];
+    const ok=userA===q.correct;
+
+    if(ok) score++;
+
+    review+=`
+    <div>
+      <b>${i+1}. ${q.question}</b>
+      <p>${ok ? "✅" : "❌"}</p>
+      <p>Твой: ${q.options[userA] || "нет"}</p>
+      <p>Правильный: ${q.options[q.correct]}</p>
+    </div>`;
+  });
+
+  let percent=Math.round(score/questions.length*100);
+
+  document.getElementById("testScreen").classList.add("hidden");
+  document.getElementById("resultScreen").classList.remove("hidden");
+
+  document.getElementById("score").innerText=`${score}/${questions.length}`;
+  document.getElementById("percent").innerText=percent+"%";
+  document.getElementById("user").innerText=userName+" | "+userEmail;
+  document.getElementById("review").innerHTML=review;
+}
+</script>
+
+</body>
+</html>
